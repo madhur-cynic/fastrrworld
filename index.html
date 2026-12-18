@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fastrr ecosystem · live data flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E0C22;--bg2:#16133A;--card:#1C1946;--line:#2E2A63;--ink:#F3F1FF;--muted:#A9A4D6;--purple:#7C5CFF;--violet:#B9A6FF;--orange:#FF8A4C;--green:#3DD68C;--cyan:#4CC9F0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(1200px 700px at 50% -10%,#2A2170 0%,var(--bg) 55%);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.eyeb{font-family:'Space Grotesk',sans-serif;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--violet);font-weight:700}
+h1{font-family:'Space Grotesk',sans-serif;font-size:clamp(26px,3.4vw,40px);letter-spacing:-.02em;line-height:1.1;margin-top:6px}
+h1 em{font-style:normal;color:var(--violet)}
+.sub{color:var(--muted);font-size:15px;margin-top:6px}
+.ctrl{display:flex;gap:8px}
+.ctrl button{font:600 14px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+.ctrl button:hover{border-color:var(--violet)}
+.ctrl button.pri{background:var(--purple);border-color:var(--purple)}
+.stage{position:relative;margin-top:18px;background:rgba(22,19,58,.55);border:1px solid var(--line);border-radius:24px;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+.link{fill:none;stroke:#3A3580;stroke-width:2.5}
+.link.main{stroke:#5B47D6;stroke-width:3.5}
+.link.drop{stroke:#7A3E2A;stroke-dasharray:8 8}
+.link.back{stroke:#1F6B4A}
+.link.assist{stroke:#4A4390;stroke-dasharray:4 8}
+.link.data{stroke:#2C2A6A;stroke-width:2}
+.link.edd{stroke:#6B5A22;stroke-dasharray:2 7;stroke-width:3}.link.edd.hot{stroke:#FFC857}
+.node.edd rect{fill:#33290F;stroke:#7A6424}.node.edd.on rect{fill:#4A3A12;stroke:#FFC857}
+.link.content{stroke:#6E2A55;stroke-width:3.5}.link.content.hot{stroke:#FF7AB8}
+.node.studio rect{fill:#3A1530;stroke:#7A2D5E}.node.studio.on rect{fill:#5A1F48;stroke:#FF7AB8}
+.link.hot{stroke-width:5;filter:url(#glow)}
+.link.main.hot{stroke:var(--violet)}.link.drop.hot{stroke:var(--orange)}.link.back.hot{stroke:var(--green)}.link.assist.hot{stroke:var(--violet)}.link.data.hot{stroke:var(--cyan)}
+.node{cursor:pointer}
+.node rect,.node circle.body{fill:var(--card);stroke:var(--line);stroke-width:2;transition:all .35s}
+.node text{fill:var(--ink);font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:16px;text-anchor:middle;pointer-events:none}
+.node text.k{fill:var(--muted);font-family:Inter,sans-serif;font-weight:600;font-size:11px;letter-spacing:.08em}
+.node text.ic{font-size:22px}
+.node:hover rect,.node:hover circle.body,.node:focus rect,.node:focus circle.body{stroke:var(--violet)}
+.node.on rect,.node.on circle.body{fill:#2B2370;stroke:var(--violet);filter:url(#glow)}
+.node.ship rect{fill:#2A1A2E;stroke:#6B3A3A}
+.node.ship.on rect{fill:#4A2A2A;stroke:var(--orange)}
+.node.eng rect{fill:#123326;stroke:#1F6B4A}
+.node.eng.on rect{fill:#1B4D38;stroke:var(--green)}
+.node.core circle.body{fill:#13234A;stroke:#2C4E8A}
+.node.core.on circle.body{stroke:var(--cyan)}
+.node:focus{outline:none}
+.ring{fill:none;stroke:var(--cyan);stroke-width:2;opacity:.5}
+.avatar{transition:transform 1.1s cubic-bezier(.6,0,.3,1),opacity .4s}
+.avatar .halo{fill:var(--violet);opacity:.25}
+.bubble{position:absolute;max-width:240px;background:#FBFAFF;color:#15132B;border-radius:16px;padding:10px 14px;font-size:14px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.35);transform:translate(-50%,-100%);pointer-events:none;transition:opacity .3s,left 1.1s cubic-bezier(.6,0,.3,1),top 1.1s cubic-bezier(.6,0,.3,1);opacity:0}
+.bubble.show{opacity:1}
+.bubble b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6A3DF0;margin-bottom:2px}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#FBFAFF}
+.tip{position:absolute;width:320px;background:#FBFAFF;color:#15132B;border-radius:18px;padding:16px 18px;box-shadow:0 20px 50px rgba(0,0,0,.45);pointer-events:none;opacity:0;transition:opacity .2s;z-index:5}
+.tip.show{opacity:1}
+.tip h3{font-family:'Space Grotesk',sans-serif;font-size:19px}
+.tip .chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 10px}
+.tip .chips span{font-size:12px;font-weight:600;background:#EEEAFB;color:#4B2DBF;border-radius:999px;padding:3px 9px}
+.tip h4{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#7A7596;margin-top:8px}
+.tip p{font-size:13.5px;line-height:1.4;margin-top:2px}
+.tip .imp{margin-top:10px;background:#15132B;color:#FFF;border-radius:12px;padding:9px 12px;font-size:13.5px}
+.tip .imp b{color:#B9A6FF}
+.now{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 20px}
+.now .stepn{font-family:'Space Grotesk',sans-serif;font-size:38px;font-weight:700;color:var(--violet);min-width:56px}
+.now h2{font-family:'Space Grotesk',sans-serif;font-size:20px}
+.now p{color:var(--muted);font-size:14.5px;margin-top:3px}
+.now .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.now .chips span{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:#2B2370;color:#E4DDFF;border:1px solid #4A3DB0;animation:pop .4s both}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+.dots{display:flex;gap:6px;margin-top:12px;justify-content:center;flex-wrap:wrap}
+.dots button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);font:600 12px Inter;cursor:pointer}
+.dots button.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin-top:12px;justify-content:center}
+.legend i{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.hint{text-align:center;color:var(--muted);font-size:13px;margin-top:10px}
+footer{color:#7E79A8;font-size:12px;margin-top:18px;text-align:center}
+@media(max-width:700px){.tip{width:260px}.bubble{max-width:170px;font-size:12px}}
+@media (prefers-reduced-motion: reduce){.avatar,.bubble{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><div class="eyeb">fastrr by Shiprocket · live ecosystem</div>
+ <h1>From reel to repeat. <em>Watch every product</em> switch on.</h1>
+ <p class="sub">Hover or tap any node to see which products activate there, why, and the impact.</p></div>
+ <div class="ctrl"><button id="snd">🔇 Sound off</button><button id="play" class="pri">❚❚ Pause</button><button id="replay">↺ Replay</button></div>
+</header>
+
+<div class="stage" id="stage">
+<svg id="svg" viewBox="0 0 1200 740" aria-label="Animated fastrr ecosystem: AI Studio creates reels for ads; a shopper moves from ad to product page, cart, checkout, delivery and repeat. Drop-offs flow to Engage and come back. Signals data flows to every step and Assist answers questions.">
+<defs>
+ <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <radialGradient id="coreg"><stop offset="0" stop-color="#4CC9F0" stop-opacity=".55"/><stop offset="1" stop-color="#4CC9F0" stop-opacity="0"/></radialGradient>
+</defs>
+<g id="links"></g>
+<g id="parts"></g>
+<circle cx="600" cy="490" r="95" fill="url(#coreg)"/>
+<circle class="ring" cx="600" cy="490" r="64"><animate attributeName="r" values="62;90" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.4s" repeatCount="indefinite"/></circle>
+<g id="nodes"></g>
+<g id="av" class="avatar">
+ <circle class="halo" r="30"><animate attributeName="r" values="24;34;24" dur="1.8s" repeatCount="indefinite"/></circle>
+ <circle r="20" fill="#FFB283" stroke="#FBFAFF" stroke-width="3"/>
+ <circle cy="-5" r="7" fill="#15132B"/><path d="M-11 12 C-11 2 11 2 11 12" fill="#15132B"/>
+ <text x="30" y="5" text-anchor="start" fill="#FBFAFF" font-family="Space Grotesk" font-weight="700" font-size="14">Priya</text>
+</g>
+</svg>
+<div class="bubble" id="bubble"></div>
+<div class="tip" id="tip"></div>
+</div>
+
+<div class="now" id="now"><div class="stepn" id="stepn">1</div><div><h2 id="nowt"></h2><p id="nowd"></p><div class="chips" id="nowc"></div></div></div>
+<div class="dots" id="dots"></div>
+<div class="legend"><span><i style="background:#FF7AB8"></i>Content</span><span><i style="background:#7C5CFF"></i>Shopper path</span><span><i style="background:#4CC9F0"></i>Signals data</span><span><i style="background:#FF8A4C"></i>Drop-off</span><span><i style="background:#3DD68C"></i>Brought back / repeat</span><span><i style="background:#B9A6FF"></i>Assist</span><span><i style="background:#FFC857"></i>Delivery promise (EDD)</span></div>
+<p class="hint">Tip: turn the sound on for the score, then pause and hover each node to talk through the products one by one.</p>
+<footer>Priya is a composite shopper. Figures are from fastrr’s live brand base and vary by business and setup. Original score, synthesised in your browser.</footer>
+</div>
+
+<script>
+const N={
+ studio:{x:150,y:70,w:220,k:'00 · CREATE',t:'AI Studio',ic:'🎬',cls:'studio',
+  prods:['fastrr AI Studio','fastrr Ads','fastrr Signals'],why:'Brands need fresh creatives for every segment, drop and festival. AI Studio turns product shots into AI reels and ad creatives, matched to the audiences Signals builds.',
+  imp:'<b>Content made for each segment</b>, ready for Meta and Google'},
+ ad:{x:110,y:300,w:160,k:'01 · DISCOVER',t:'Sees an ad',ic:'📣',
+  prods:['fastrr Ads','fastrr Signals'],why:'Ads usually target broad interests. fastrr sends audiences built from real buying behaviour, like “buys COD-free”, “premium”, “ships to parents”, to Meta and Google.',
+  imp:'<b>Spend optimised on delivered orders</b>, not clicks.'},
+ pdp:{x:300,y:300,w:160,k:'02 · BROWSE',t:'Product page',ic:'👀',
+  prods:['fastrr Identify','fastrr Signals','EDD widget','fastrr Assist'],why:'Most visitors never log in or sign up, so the store can’t tell who they are. And “when will it arrive?” is asked before anything else.',
+  imp:'<b>45–55%</b> identified · <b>12–22%</b> PDP-to-cart lift · <b>98%</b> accurate EDD'},
+ cart:{x:490,y:300,w:160,k:'03 · DECIDE',t:'Adds to cart',ic:'🛒',
+  prods:['EDD widget','fastrr Assist','Engage trigger'],why:'Shoppers hesitate on “when will it arrive?” and “can I pay on delivery?”. If they leave, Engage already knows who they are.',
+  imp:'<b>98% accurate</b> delivery date shown before paying'},
+ checkout:{x:690,y:300,w:170,k:'04 · CHECKOUT',t:'fastrr Checkout',ic:'💳',
+  prods:['fastrr Checkout','EDD at checkout','Delivery modes','RTO risk score','Pay After Delivery','Partial COD'],why:'Long forms lose buyers, and full COD for everyone means returns. Each shopper sees options based on their risk.',
+  imp:'<b>98%</b> pre-fill · up to <b>30%</b> better conversion · abandonment <b>28% → 19%</b> with PAD'},
+ ship:{x:880,y:300,w:160,k:'05 · DELIVER',t:'Shiprocket',ic:'🚚',cls:'ship',
+  prods:['RTO suite','fastrr Voice','Shiprocket shipping','Hyperlocal'],why:'Risky COD orders get confirmed by AI call before dispatch; pin code and product rules stop bad orders shipping; hyperlocal delivers same-day where available.',
+  imp:'Up to <b>30% lower RTO</b> · <b>98%</b> of dates kept'},
+ repeat:{x:1075,y:300,w:160,k:'06 · REPEAT',t:'Comes back',ic:'🔁',
+  prods:['fastrr Engage','fastrr Signals'],why:'Signals knows her reorder cycle and favourite products, so refills and new drops arrive at the right time.',
+  imp:'Engage drives <b>10–12% of revenue</b> at one live brand'},
+ edd:{x:930,y:70,w:300,k:'DELIVERY PROMISE',t:'EDD engine',ic:'📅',cls:'edd',
+  prods:['EDD widget on product page','EDD at checkout','All delivery modes','Hyperlocal'],why:'“When will it arrive?” decides the sale. EDD runs on shipping intelligence from 8 lakh orders a day across Shiprocket, and shows real dates for express, standard and hyperlocal same-day delivery.',
+  imp:'<b>98% accurate</b> delivery dates · hyperlocal enabled'},
+ assist:{x:490,y:70,w:300,k:'ALWAYS ON',t:'fastrr Assist',ic:'💬',
+  prods:['fastrr Assist'],why:'Questions about size, delivery, COD and returns come up at 1 AM. Assist answers from the brand’s own content and hands off to the team.',
+  imp:'<b>24/7</b> answers at the product page, cart and checkout'},
+ core:{x:600,y:490,r:58,k:'DATA CORE',t:'Signals',ic:'🧠',cls:'core',
+  prods:['fastrr Identify','fastrr Signals'],why:'Every step sends events in and gets context back: who she is, what she likes, how risky an order is.',
+  imp:'<b>220M+</b> addresses · <b>1B+</b> data points · <b>26+</b> buyer tags · <b>8 lakh</b> orders a day of shipping intelligence'},
+ engage:{x:600,y:650,w:240,k:'RECOVER + RETAIN',t:'fastrr Engage',ic:'📲',cls:'eng',
+  prods:['WhatsApp','Email','SMS','RCS','fastrr Voice'],why:'Drop-offs are caught with the right message for their segment, and customers come back for refills and drops.',
+  imp:'<b>1,000+</b> carts recovered at <b>8.1%</b> conversion at one live brand'}
+};
+const L=[ // id, class, d
+ ['s1','content','M150 100 C150 170 115 210 110 264'],
+ ['m1','main','M190 300 L220 300'],['m2','main','M380 300 L410 300'],['m3','main','M570 300 L605 300'],['m4','main','M775 300 L800 300'],['m5','main','M960 300 L995 300'],
+ ['e1','edd','M790 92 C600 150 340 200 300 264'],['e2','edd','M840 100 C700 170 520 220 490 264'],['e3','edd','M900 100 C820 180 700 230 690 264'],['e4','edd','M960 100 C950 170 890 220 880 264'],
+ ['a1','assist','M400 100 C360 160 310 220 300 264'],['a2','assist','M490 100 L490 264'],['a3','assist','M580 100 C640 160 690 220 690 264'],
+ ['c1','data','M560 460 C400 420 140 390 110 336'],['c2','data','M565 450 C440 410 310 380 300 336'],['c3','data','M575 442 C530 400 495 370 490 336'],
+ ['c4','data','M625 442 C670 400 690 370 690 336'],['c5','data','M635 450 C760 410 870 380 880 336'],['c6','data','M640 460 C800 420 1060 390 1075 336'],
+ ['c7','data','M600 548 L600 614'],
+ ['d1','drop','M470 336 C430 470 400 650 480 660'],
+ ['b1','back','M720 655 C800 640 760 470 720 336'],
+ ['r1','back','M1075 336 C1075 570 900 676 720 676'],
+ ['t1','back','M480 676 C250 690 110 590 110 336']
+];
+const S=[
+ {n:'studio',hot:['s1'],t:'The brand creates AI reels in AI Studio',d:'Product shots become AI reels and ad creatives, one version for each segment Signals has built.',ch:['fastrr AI Studio','Signals segments','Ready for Ads'],b:'New reel: “One kurta, 3 ways” 🎬',who:'fastrr AI Studio'},
+ {n:'ad',hot:['s1','c1'],t:'Priya sees a reel',d:'She’s in a fastrr Ads audience built from people who buy like her.',ch:['fastrr Ads','Signals audience'],b:'Ooh, that kurta is cute 😍',who:'Priya'},
+ {n:'pdp',hot:['m1','c2','a1','e1'],t:'Lands on the product page, anonymous',d:'Identify recognises her without a login; Signals tags her: COD-curious, late-night, premium ethnic. The EDD widget already shows “Delivered by Thu” for her pin code.',ch:['Identify','Signals · 26+ tags','EDD widget','Assist'],b:'Will this run small? Can I pay on delivery?',who:'Priya'},
+ {n:'cart',hot:['m2','c3','a2','e2'],t:'Adds to cart… then leaves',d:'She sees a 98%-accurate delivery date, but gets distracted. Engage is already triggered.',ch:['EDD · 98% accurate','Assist','Engage trigger'],b:'I’ll think about it later…',who:'Priya'},
+ {n:'engage',hot:['d1','c7'],t:'Engage catches the drop-off',d:'30 minutes later, a WhatsApp that leads with what matters to her segment: delivery by Thursday, pay on delivery available.',ch:['WhatsApp recovery','Segmented message','Signals timing'],b:'“Your kurta is still waiting. Arrives Thu 🚚”',who:'WhatsApp from the brand'},
+ {n:'checkout',hot:['b1','c4','a3','e3'],t:'Back at checkout in one tap',d:'Address pre-filled. EDD shows every delivery mode: standard Thursday, express Wednesday, or hyperlocal same-day where available. Risk check: medium, so full COD is hidden; she takes UPI with 5% off.',ch:['98% pre-fill','EDD · all delivery modes','Hyperlocal','RTO risk score','PAD · Partial COD'],b:'5% off on UPI? Done ✅',who:'Priya'},
+ {n:'ship',hot:['m4','c5','e4'],t:'Delivered on the promised date',d:'Shiprocket ships it and the date holds, backed by shipping intelligence from 8 lakh orders a day. For riskier COD orders, Voice would confirm by AI call before dispatch.',ch:['Shiprocket','98% date accuracy','RTO suite','Voice'],b:'Here on Thursday, as promised 🙌',who:'Priya'},
+ {n:'repeat',hot:['m5','c6'],t:'Comes back for more',d:'Signals knows her cycle. Engage sends the matching dupatta and the festive drop at her usual hour.',ch:['Engage journeys','Signals cycle','10–12% of revenue'],b:'Okay, the dupatta too 😅',who:'Priya'},
+ {n:'engage',hot:['r1','t1'],t:'And the loop starts again',d:'Her profile feeds Engage and fastrr Ads audiences, so the next ad finds more shoppers like Priya.',ch:['Engage','Ads audiences','Lookalikes'],b:'Every order makes the next one smarter 🔁',who:'fastrr'}
+];
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
+// links + particles
+const colors={edd:'#FFC857',content:'#FF7AB8',main:'#B9A6FF',assist:'#B9A6FF',data:'#4CC9F0',drop:'#FF8A4C',back:'#3DD68C'};
+L.forEach(([id,c,d])=>{
+ el('path',{id:'l-'+id,class:'link '+c,d},$('links'));
+ const n=c==='data'?2:c==='main'?2:3, dur=c==='data'?2.6:c==='main'?1.4:3.2;
+ for(let i=0;i<n;i++){
+  const p=el('circle',{r:c==='data'?3.5:5,fill:colors[c],opacity:.9},$('parts'));
+  const a=el('animateMotion',{dur:dur+'s',repeatCount:'indefinite',begin:(-dur*i/n)+'s',path:d},p);
+  if(c==='data'&&id!=='c7'&&i%2) a.setAttribute('keyPoints','1;0'),a.setAttribute('keyTimes','0;1'),a.setAttribute('calcMode','linear');
+ }
+});
+// nodes
+for(const k in N){const o=N[k];const g=el('g',{class:'node '+(o.cls||''),id:'n-'+k,tabindex:0,role:'button','aria-label':o.t+': '+o.prods.join(', ')},$('nodes'));
+ if(o.r){el('circle',{class:'body',cx:o.x,cy:o.y,r:o.r},g);
+  el('text',{x:o.x,y:o.y-8,class:'ic'},g).textContent=o.ic;el('text',{x:o.x,y:o.y+16},g).textContent=o.t;el('text',{x:o.x,y:o.y+32,class:'k'},g).textContent='+ Identify';}
+ else{const h=o.k==='ALWAYS ON'?60:72;el('rect',{x:o.x-o.w/2,y:o.y-h/2,width:o.w,height:h,rx:16},g);
+  el('text',{x:o.x,y:o.y-h/2-10,class:'k'},g).textContent=o.k;
+  el('text',{x:o.x-o.w/2+26,y:o.y+8,class:'ic'},g).textContent=o.ic;
+  const t=el('text',{x:o.x+14,y:o.y+6},g);t.textContent=o.t;}
+ g.addEventListener('mouseenter',()=>showTip(k));g.addEventListener('mouseleave',hideTip);
+ g.addEventListener('focus',()=>showTip(k));g.addEventListener('blur',hideTip);
+ g.addEventListener('click',e=>{e.stopPropagation();showTip(k,true)});
+}
+document.addEventListener('click',hideTip);
+// tooltip
+function pos(x,y){const r=$('svg').getBoundingClientRect(),s=r.width/1200;return[x*s,y*s,s]}
+function showTip(k){const o=N[k],t=$('tip');const[x,y,s]=pos(o.x,o.y);
+ t.innerHTML=`<h3>${o.ic} ${o.t}</h3><div class="chips">${o.prods.map(p=>`<span>${p}</span>`).join('')}</div><h4>Why</h4><p>${o.why}</p><div class="imp">${o.imp}</div>`;
+ const W=$('stage').clientWidth,tw=t.offsetWidth||320;let left=Math.min(Math.max(x-tw/2,10),W-tw-10);
+ let top=o.y<350?y+(o.r||40)*s+16:y-(o.r||40)*s-16-(t.offsetHeight||240);if(top<8)top=y+50*s;
+ t.style.left=left+'px';t.style.top=top+'px';t.classList.add('show')}
+function hideTip(){$('tip').classList.remove('show')}
+// steps
+const dots=$('dots');S.forEach((s,i)=>{const b=document.createElement('button');b.textContent=i+1;b.title=s.t;b.onclick=()=>{go(i);};dots.appendChild(b)});
+let cur=-1,timer=null,playing=true;
+function go(i){cur=i;const s=S[i],o=N[s.n];if(typeof M!=='undefined')M.cue(i,i===S.length-1);
+ document.querySelectorAll('.node').forEach(n=>n.classList.remove('on'));$('n-'+s.n).classList.add('on');$('n-core').classList.add('on');
+ document.querySelectorAll('.link').forEach(l=>l.classList.remove('hot'));s.hot.forEach(h=>$('l-'+h).classList.add('hot'));
+ const isS=s.n==='studio';const ay=s.n==='engage'?o.y-78:isS?205:o.y-95;const ax=isS?110:o.x;$('av').style.opacity=isS?0:1;
+ $('av').setAttribute('transform',`translate(${ax},${ay})`);$('av').style.transform=`translate(${ax}px,${ay}px)`;
+ const b=$('bubble');b.classList.remove('show');
+ setTimeout(()=>{const[x,y]=isS?pos(o.x+170,o.y+40):pos(o.x,ay-34);b.innerHTML=`<b>${s.who}</b>${s.b}`;b.style.left=x+'px';b.style.top=y+'px';b.classList.add('show')},700);
+ $('stepn').textContent=i+1;$('nowt').textContent=s.t;$('nowd').textContent=s.d;
+ $('nowc').innerHTML=s.ch.map((c,j)=>`<span style="animation-delay:${j*90}ms">${c}</span>`).join('');
+ [...dots.children].forEach((d,j)=>d.classList.toggle('on',j===i));
+ clearTimeout(timer);if(playing)timer=setTimeout(()=>go((i+1)%S.length),4600);}
+
+// ---- original spy-thriller score, synthesised live (Web Audio) ----
+const M=(()=>{let ctx,master,comp,on=false,next=0,beat=0,timer,level=1,started=false;
+ const BPM=124,SP=60/BPM/2; // eighth notes
+ const f=n=>440*Math.pow(2,(n-69)/12);
+ // D minor world: Dm  Bb  Gm  A
+ const prog=[[50,53,57],[46,50,53],[43,46,50],[45,49,52]];
+ const bassL=[38,38,50,38,41,38,43,41];
+ const lead=[74,null,77,76,74,null,69,70, 69,null,null,null,67,69,70,72];
+ function init(){ctx=new (window.AudioContext||window.webkitAudioContext)();comp=ctx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=4;
+  master=ctx.createGain();master.gain.value=0;master.connect(comp);comp.connect(ctx.destination);
+  noiseBuf=ctx.createBuffer(1,ctx.sampleRate*1,ctx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ let noiseBuf;
+ function env(g,t,a,peak,dec){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+dec)}
+ function osc(type,freq,t,dur,peak,cut,dest){const o=ctx.createOscillator(),g=ctx.createGain(),fl=ctx.createBiquadFilter();o.type=type;o.frequency.value=freq;fl.type='lowpass';fl.frequency.value=cut;o.connect(fl);fl.connect(g);g.connect(dest||master);env(g,t,0.01,peak,dur);o.start(t);o.stop(t+dur+0.05);return o}
+ function noise(t,dur,peak,hp){const n=ctx.createBufferSource(),g=ctx.createGain(),fl=ctx.createBiquadFilter();n.buffer=noiseBuf;fl.type='highpass';fl.frequency.value=hp;n.connect(fl);fl.connect(g);g.connect(master);env(g,t,0.003,peak,dur);n.start(t);n.stop(t+dur+0.05)}
+ function kick(t,p=.9){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.18);o.connect(g);g.connect(master);env(g,t,0.003,p,.25);o.start(t);o.stop(t+.3)}
+ function timp(t,n=38,p=.9){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f(n)*1.5,t);o.frequency.exponentialRampToValueAtTime(f(n),t+.08);o.connect(g);g.connect(master);env(g,t,0.004,p,1.2);o.start(t);o.stop(t+1.3);noise(t,.15,.25,200)}
+ function brass(t,ch,dur,p){ch.forEach(n=>{osc('sawtooth',f(n),t,dur,p,1800);osc('sawtooth',f(n)*1.006,t,dur,p*.7,1400)})}
+ function strings(t,ch,dur,p){ch.forEach(n=>{const o=ctx.createOscillator(),g=ctx.createGain(),fl=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.value=f(n+12);fl.type='lowpass';fl.frequency.value=1200;o.connect(fl);fl.connect(g);g.connect(master);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(p,t+dur*.6);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.start(t);o.stop(t+dur+.05)})}
+ function riser(t,dur){const n=ctx.createBufferSource(),g=ctx.createGain(),fl=ctx.createBiquadFilter();n.buffer=noiseBuf;n.loop=true;fl.type='bandpass';fl.Q.value=3;fl.frequency.setValueAtTime(300,t);fl.frequency.exponentialRampToValueAtTime(6000,t+dur);n.connect(fl);fl.connect(g);g.connect(master);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.18,t+dur);g.gain.exponentialRampToValueAtTime(0.0001,t+dur+.05);n.start(t);n.stop(t+dur+.1)}
+ function step(t){const bar=Math.floor(beat/8)%4,b8=beat%8,ch=prog[bar];
+  // pulsing bass, always
+  const bn=bassL[b8]+(bar===1?-4:bar===2?-7:bar===3?-5:0);osc('sawtooth',f(bn),t,SP*.9,.32,500);osc('square',f(bn-12),t,SP*.9,.18,300);
+  if(b8%4===0)kick(t,.8);
+  if(level>=2&&b8%2===1)noise(t,.05,.12,7000);
+  if(level>=3&&(b8===0||b8===3||b8===6))brass(t,ch,SP*1.4,.07);
+  if(level>=4&&b8===4)noise(t,.18,.3,1500);
+  if(level>=5&&b8===0)strings(t,ch,SP*8,.035);
+  if(level>=6){const ln=lead[(beat)%16];if(ln)osc('square',f(ln+(bar===3?-1:0)*0),t,SP*1.6,.09,2600)}
+  beat++}
+ function sched(){while(next<ctx.currentTime+.12){step(next);next+=SP}timer=setTimeout(sched,25)}
+ return{toggle(){if(!started){init();started=true}on=!on;if(on){ctx.resume();next=ctx.currentTime+.05;master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(.55,ctx.currentTime,.3);sched();}else{master.gain.setTargetAtTime(0,ctx.currentTime,.15);clearTimeout(timer);setTimeout(()=>!on&&ctx.suspend(),400)}return on},
+  cue(i,last){if(!on)return;const t=ctx.currentTime+.02;level=Math.min(6,1+i);timp(t,i%2?33:38,.9);riser(Math.max(t,t+3.3),1.0);
+   if(last){brass(t,[50,57,62,65,69],2.6,.12);timp(t+.25,26,1);timp(t+.5,38,1);strings(t,[50,57,62,65],3.5,.06)}},
+  get on(){return on}}})();
+$('snd').onclick=()=>{const o=M.toggle();$('snd').textContent=o?'🔊 Sound on':'🔇 Sound off';$('snd').classList.toggle('pri',o);if(o)M.cue(Math.max(cur,0),cur===S.length-1)};
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'❚❚ Pause':'▶ Play';if(playing)go((cur+1)%S.length);else clearTimeout(timer)};
+$('replay').onclick=()=>{playing=true;$('play').textContent='❚❚ Pause';go(0)};
+window.addEventListener('resize',()=>cur>=0&&go(cur));
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;$('play').textContent='▶ Play';$('svg').pauseAnimations()}
+go(0);
+</script>
+</body>
+</html>
